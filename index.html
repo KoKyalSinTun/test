@@ -101,10 +101,6 @@
       background: #4b5563;
     }
 
-    button.warning {
-      background: #9a5b00;
-    }
-
     button.browser {
       background: #087f5b;
     }
@@ -310,22 +306,13 @@
               Test 3: New window print
             </button>
             <p class="small">
-              Opens a new window and requests printing.
-            </p>
-          </div>
-
-          <div class="test-item">
-            <button type="button" class="warning" onclick="testBlobDocumentPrint()">
-              Test 4: Blob document print
-            </button>
-            <p class="small">
-              Opens a separate HTML document using a Blob URL.
+              Opens a new window and requests printing directly.
             </p>
           </div>
 
           <div class="test-item">
             <button type="button" class="browser" onclick="openInBrowser()">
-              Test 5: Open in Browser
+              Test 4: Open in Browser
             </button>
             <p class="small">
               Attempts to open the current page in an external browser.
@@ -517,55 +504,16 @@
 
       printWindow.document.close();
 
-      log('Test 3: new window opened');
+      log('Test 3: new window opened; calling print()');
 
-      printWindow.onload = function () {
-
-        log('Test 3: new window load event; calling print()');
-
-        printWindow.focus();
-
-        printWindow.print();
-
-      };
+      printWindow.focus();
+      printWindow.print();
     }
 
     // Test 4
-    function testBlobDocumentPrint() {
-
-      log('Test 4: creating HTML document using Blob URL');
-
-      var blob = new Blob(
-        [buildReportHtml()],
-        { type: 'text/html' }
-      );
-
-      var blobUrl = URL.createObjectURL(blob);
-
-      var opened = window.open(blobUrl, '_blank');
-
-      if (!opened) {
-
-        log('Test 4: opening Blob URL was blocked');
-
-        URL.revokeObjectURL(blobUrl);
-
-        alert('The new window was blocked. Allow pop-ups and try again.');
-
-        return;
-      }
-
-      log('Test 4: Blob document opened. Print manually if needed.');
-
-      setTimeout(function () {
-        URL.revokeObjectURL(blobUrl);
-      }, 60000);
-    }
-
-    // Test 5
     function openInBrowser() {
 
-      log('Test 5: attempting to open current page in browser');
+      log('Test 4: attempting to open current page in browser');
 
       var currentUrl = window.location.href;
 
