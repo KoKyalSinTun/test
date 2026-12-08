@@ -456,11 +456,14 @@
 
     function isIOSOrIPadOS() {
       var userAgent = navigator.userAgent || '';
+      var platform = navigator.platform || '';
       var isAppleMobileUserAgent = /iPhone|iPad|iPod/i.test(userAgent);
-      var isIPadDesktopUserAgent = navigator.platform === 'MacIntel' &&
-        navigator.maxTouchPoints > 1;
+      var isAppleMobilePlatform = /iPhone|iPad|iPod/i.test(platform);
+      var isIPadDesktopUserAgent = platform === 'MacIntel' &&
+        navigator.maxTouchPoints > 0;
 
-      return isAppleMobileUserAgent || isIPadDesktopUserAgent;
+      return isAppleMobileUserAgent || isAppleMobilePlatform ||
+        isIPadDesktopUserAgent;
     }
 
     function getIOSMajorVersion() {
@@ -472,17 +475,24 @@
     }
 
     function blockUnsupportedStandalonePrint() {
-      if (!isStandaloneMode() || !isIOSOrIPadOS()) {
+      var standalone = isStandaloneMode();
+      var appleMobile = isIOSOrIPadOS();
+      var iosMajorVersion = getIOSMajorVersion();
+
+      log('Print guard: standalone=' + standalone +
+        ', iOS/iPadOS=' + appleMobile +
+        ', detected major version=' +
+        (iosMajorVersion === null ? 'unknown' : iosMajorVersion));
+
+      if (!standalone || !appleMobile) {
         return false;
       }
-
-      var iosMajorVersion = getIOSMajorVersion();
 
       if (iosMajorVersion !== null && iosMajorVersion < 27) {
         return false;
       }
 
-      alert(
+      window.alert(
         'ホーム画面から起動した場合、現在のiOSバージョンでは印刷できません。Safariから開いて印刷してください。'
       );
       log('Printing blocked: standalone iOS/iPadOS version is 27 or later, or could not be detected.');
