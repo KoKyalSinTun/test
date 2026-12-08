@@ -1,10 +1,11 @@
-var CACHE_NAME = 'print-test-shell-v1';
+var CACHE_NAME = 'print-test-shell-v2';
 var APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './jspdf.umd.min.js'
 ];
 
 self.addEventListener('install', function (event) {

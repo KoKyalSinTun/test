@@ -1,0 +1,8 @@
+{
+  "name": "print-test-pwa",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "jspdf": "4.2.1"
+  }
+}

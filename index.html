@@ -393,6 +393,7 @@
 
   </main>
 
+  <script src="./jspdf.umd.min.js"></script>
   <script>
     function isStandaloneMode() {
       var standaloneDisplayMode = window.matchMedia &&
@@ -534,118 +535,75 @@
           ).join(' | ');
         }
       );
-      var lines = [title, ''].concat(paragraphs, [''], tableRows);
-
-      function toPdfText(value) {
-        return value
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-          .replace(/[^\x20-\x7e]/g, '?')
-          .replace(/\\/g, '\\\\')
-          .replace(/\(/g, '\\(')
-          .replace(/\)/g, '\\)');
-      }
-
-      var pages = [];
-      var wrappedLines = [];
-
-      lines.forEach(function (line) {
-        var text = line.replace(/\s+/g, ' ').trim();
-
-        if (!text) {
-          wrappedLines.push('');
-          return;
-        }
-
-        while (text.length > 90) {
-          var breakAt = text.lastIndexOf(' ', 90);
-          if (breakAt < 1) {
-            breakAt = 90;
-          }
-          wrappedLines.push(text.slice(0, breakAt));
-          text = text.slice(breakAt).trim();
-        }
-
-        wrappedLines.push(text);
-      });
-
-      while (wrappedLines.length) {
-        pages.push(wrappedLines.splice(0, 42));
-      }
-
-      var objects = [];
-      objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-      objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-
-      var pageReferences = [];
-
-      pages.forEach(function (pageLines, pageIndex) {
-        var pageObjectId = 4 + pageIndex * 2;
-        var contentObjectId = pageObjectId + 1;
-        var commands = [
-          'BT',
-          pageIndex === 0 ? '/F1 18 Tf' : '/F1 11 Tf',
-          '50 750 Td',
-          '(' + toPdfText(pageLines[0] || '') + ') Tj',
-          '/F1 11 Tf'
-        ];
-
-        for (var lineIndex = 1; lineIndex < pageLines.length; lineIndex++) {
-          commands.push('0 -16 Td');
-          commands.push('(' + toPdfText(pageLines[lineIndex]) + ') Tj');
-        }
-
-        commands.push('ET');
-
-        var content = commands.join('\n');
-
-        objects[pageObjectId] =
-          '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] ' +
-          '/Resources << /Font << /F1 3 0 R >> >> /Contents ' +
-          contentObjectId + ' 0 R >>';
-        objects[contentObjectId] =
-          '<< /Length ' + content.length + ' >>\nstream\n' +
-          content + '\nendstream';
-        pageReferences.push(pageObjectId + ' 0 R');
-      });
-
-      objects[2] =
-        '<< /Type /Pages /Kids [' + pageReferences.join(' ') +
-        '] /Count ' + pages.length + ' >>';
-
-      var pdf = '%PDF-1.4\n';
-      var offsets = [0];
-
-      for (var objectId = 1; objectId < objects.length; objectId++) {
-        offsets[objectId] = pdf.length;
-        pdf += objectId + ' 0 obj\n' + objects[objectId] + '\nendobj\n';
-      }
-
-      var xrefOffset = pdf.length;
-      pdf += 'xref\n0 ' + objects.length + '\n';
-      pdf += '0000000000 65535 f \n';
-
-      for (var offsetIndex = 1; offsetIndex < objects.length; offsetIndex++) {
-        pdf += String(offsets[offsetIndex]).padStart(10, '0') + ' 00000 n \n';
-      }
-
-      pdf += 'trailer\n<< /Size ' + objects.length +
-        ' /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF';
-
-      var blob = new Blob([pdf], { type: 'application/pdf' });
-      var downloadUrl = URL.createObjectURL(blob);
-      var link = document.createElement('a');
+      var doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
+      var margin = 48;
+      var pageWidth = doc.internal.pageSize.getWidth();
+      var pageHeight = doc.internal.pageSize.getHeight();
+      var tableWidth = pageWidth - margin * 2;
+      var columnWidths = [120, tableWidth - 120];
       var date = new Date().toISOString().slice(0, 10);
 
-      link.href = downloadUrl;
-      link.download = 'sample-cogevo-report-' + date + '.pdf';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      var y = margin;
 
-      setTimeout(function () {
-        URL.revokeObjectURL(downloadUrl);
-      }, 1000);
+      function ensureSpace(height) {
+        if (y + height > pageHeight - margin) {
+          doc.addPage();
+          y = margin;
+        }
+      }
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(18);
+      doc.text(title, margin, y);
+      y += 32;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+
+      paragraphs.forEach(function (paragraph) {
+        var lines = doc.splitTextToSize(paragraph, tableWidth);
+        ensureSpace(lines.length * 16);
+        doc.text(lines, margin, y);
+        y += lines.length * 16 + 12;
+      });
+
+      tableRows.forEach(function (row, rowIndex) {
+        var cells = row.split(' | ');
+        var cellLines = cells.map(function (cell, cellIndex) {
+          return doc.splitTextToSize(cell, columnWidths[cellIndex] - 16);
+        });
+        var rowHeight = Math.max.apply(null, cellLines.map(function (lines) {
+          return lines.length;
+        })) * 14 + 12;
+
+        ensureSpace(rowHeight);
+
+        if (rowIndex === 0) {
+          doc.setFillColor(31, 41, 55);
+          doc.setTextColor(255, 255, 255);
+          doc.setFont('helvetica', 'bold');
+        } else {
+          doc.setFillColor(245, 247, 250);
+          doc.setTextColor(17, 24, 39);
+          doc.setFont('helvetica', 'normal');
+        }
+
+        doc.rect(margin, y, tableWidth, rowHeight, 'F');
+        doc.setDrawColor(148, 163, 184);
+        doc.rect(margin, y, tableWidth, rowHeight, 'S');
+        doc.line(margin + columnWidths[0], y,
+          margin + columnWidths[0], y + rowHeight);
+        doc.setFontSize(10);
+
+        cellLines.forEach(function (lines, cellIndex) {
+          doc.text(lines, margin + (cellIndex === 0 ? 8 : columnWidths[0] + 8),
+            y + 18);
+        });
+
+        y += rowHeight;
+      });
+
+      doc.save('sample-cogevo-report-' + date + '.pdf');
     }
 
     // Test 1
