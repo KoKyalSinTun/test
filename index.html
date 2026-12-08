@@ -387,11 +387,16 @@
   </main>
 
   <script>
-    (function initializePage() {
-
-      var standaloneQuery = window.matchMedia &&
+    function isStandaloneMode() {
+      var standaloneDisplayMode = window.matchMedia &&
         window.matchMedia('(display-mode: standalone)').matches;
 
+      return standaloneDisplayMode || window.navigator.standalone === true;
+    }
+
+    (function initializePage() {
+
+      var standaloneQuery = isStandaloneMode();
       var iosStandalone = window.navigator.standalone === true;
 
       document.getElementById('display-mode').textContent =
@@ -434,8 +439,48 @@
       log('EVENT: afterprint fired');
     });
 
+    function isIOSOrIPadOS() {
+      var userAgent = navigator.userAgent || '';
+      var isAppleMobileUserAgent = /iPhone|iPad|iPod/i.test(userAgent);
+      var isIPadDesktopUserAgent = navigator.platform === 'MacIntel' &&
+        navigator.maxTouchPoints > 1;
+
+      return isAppleMobileUserAgent || isIPadDesktopUserAgent;
+    }
+
+    function getIOSMajorVersion() {
+      var match = (navigator.userAgent || '').match(
+        /(?:iPhone|iPad|iPod).*?\bOS\s+(\d+)[._]\d+/i
+      );
+
+      return match ? Number(match[1]) : null;
+    }
+
+    function blockUnsupportedStandalonePrint() {
+      if (!isStandaloneMode() || !isIOSOrIPadOS()) {
+        return false;
+      }
+
+      var iosMajorVersion = getIOSMajorVersion();
+
+      if (iosMajorVersion !== null && iosMajorVersion < 27) {
+        return false;
+      }
+
+      alert(
+        'ホーム画面から起動した場合、現在のiOSバージョンでは印刷できません。Safariから開いて印刷してください。'
+      );
+      log('Printing blocked: standalone iOS/iPadOS version is 27 or later, or could not be detected.');
+
+      return true;
+    }
+
     // Test 1
     function testDirectPrint() {
+      if (blockUnsupportedStandalonePrint()) {
+        return;
+      }
+
       log('Test 1: calling window.print() directly');
 
       window.print();
@@ -445,6 +490,10 @@
 
     // Test 2
     function testDelayedPrint() {
+      if (blockUnsupportedStandalonePrint()) {
+        return;
+      }
+
       log('Test 2: scheduling window.print() after 300ms');
 
       setTimeout(function () {
@@ -484,6 +533,9 @@
 
     // Test 3
     function testNewWindowPrint() {
+      if (blockUnsupportedStandalonePrint()) {
+        return;
+      }
 
       log('Test 3: opening a new window');
 
