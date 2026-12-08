@@ -467,11 +467,21 @@
     }
 
     function getIOSMajorVersion() {
-      var match = (navigator.userAgent || '').match(
+      var userAgent = navigator.userAgent || '';
+      var browserVersionMatch = userAgent.match(
+        /\bVersion\/(\d+)(?:\.\d+)+/i
+      );
+
+      if (browserVersionMatch && Number(browserVersionMatch[1]) >= 27) {
+        return Number(browserVersionMatch[1]);
+      }
+
+      var match = userAgent.match(
         /(?:iPhone|iPad|iPod).*?\bOS\s+(\d+)[._]\d+/i
       );
 
-      return match ? Number(match[1]) : null;
+      return match ? Number(match[1]) :
+        (browserVersionMatch ? Number(browserVersionMatch[1]) : null);
     }
 
     function blockUnsupportedStandalonePrint() {
