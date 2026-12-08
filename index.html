@@ -7,6 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#111827">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
 
   <title>iOS 27 Printing Test</title>
 
@@ -417,6 +420,18 @@
       log('Page loaded');
       log('display-mode standalone = ' + standaloneQuery);
       log('navigator.standalone = ' + iosStandalone);
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js')
+          .then(function () {
+            log('Service worker registered');
+          })
+          .catch(function (error) {
+            log('Service worker registration failed: ' + error.message);
+          });
+      } else {
+        log('Service workers unavailable; use HTTPS or localhost for PWA installation');
+      }
 
     })();
 
