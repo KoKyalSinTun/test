@@ -539,7 +539,7 @@
 
         if (navigator.canShare({ files: [file] })) {
           log('Choose Save to Files in the share sheet to download the PDF.');
-          navigator.share({ files: [file], title: 'Sample CogEvo Report' })
+          navigator.share({ files: [file] })
             .catch(function (error) {
               if (error.name !== 'AbortError') {
                 log('PDF sharing failed: ' + error.message);
