@@ -516,94 +516,41 @@
     }
 
     function downloadReportPdf() {
-      var report = document.getElementById('sample-report');
-      var title = report.querySelector('h2').textContent.trim();
-      var paragraphs = Array.prototype.map.call(
-        report.querySelectorAll('p'),
-        function (paragraph) {
-          return paragraph.textContent.trim();
+      var rows = Array.prototype.map.call(
+        document.querySelectorAll('#sample-report h2, #sample-report p, #sample-report tr'),
+        function (element) {
+          return element.tagName === 'TR'
+            ? Array.prototype.map.call(element.cells, function (cell) {
+                return cell.textContent.trim();
+              }).join(' | ')
+            : element.textContent.trim();
         }
       );
-      var tableRows = Array.prototype.map.call(
-        report.querySelectorAll('tr'),
-        function (row) {
-          return Array.prototype.map.call(
-            row.querySelectorAll('th, td'),
-            function (cell) {
-              return cell.textContent.trim().replace(/\s+/g, ' ');
-            }
-          ).join(' | ');
-        }
-      );
-      var doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
-      var margin = 48;
-      var pageWidth = doc.internal.pageSize.getWidth();
-      var pageHeight = doc.internal.pageSize.getHeight();
-      var tableWidth = pageWidth - margin * 2;
-      var columnWidths = [120, tableWidth - 120];
-      var date = new Date().toISOString().slice(0, 10);
+      var filename = 'sample-cogevo-report-' +
+        new Date().toISOString().slice(0, 10) + '.pdf';
+      var pdf = new window.jspdf.jsPDF();
 
-      var y = margin;
+      pdf.text(pdf.splitTextToSize(rows.join('\n\n'), 180), 15, 20);
 
-      function ensureSpace(height) {
-        if (y + height > pageHeight - margin) {
-          doc.addPage();
-          y = margin;
+      if (navigator.share && navigator.canShare && typeof File !== 'undefined') {
+        var file = new File([pdf.output('blob')], filename, {
+          type: 'application/pdf'
+        });
+
+        if (navigator.canShare({ files: [file] })) {
+          log('Choose Save to Files in the share sheet to download the PDF.');
+          navigator.share({ files: [file], title: 'Sample CogEvo Report' })
+            .catch(function (error) {
+              if (error.name !== 'AbortError') {
+                log('PDF sharing failed: ' + error.message);
+                window.alert('Could not share the PDF. Please try again in Safari.');
+              }
+            });
+          return;
         }
       }
 
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(18);
-      doc.text(title, margin, y);
-      y += 32;
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(11);
-
-      paragraphs.forEach(function (paragraph) {
-        var lines = doc.splitTextToSize(paragraph, tableWidth);
-        ensureSpace(lines.length * 16);
-        doc.text(lines, margin, y);
-        y += lines.length * 16 + 12;
-      });
-
-      tableRows.forEach(function (row, rowIndex) {
-        var cells = row.split(' | ');
-        var cellLines = cells.map(function (cell, cellIndex) {
-          return doc.splitTextToSize(cell, columnWidths[cellIndex] - 16);
-        });
-        var rowHeight = Math.max.apply(null, cellLines.map(function (lines) {
-          return lines.length;
-        })) * 14 + 12;
-
-        ensureSpace(rowHeight);
-
-        if (rowIndex === 0) {
-          doc.setFillColor(31, 41, 55);
-          doc.setTextColor(255, 255, 255);
-          doc.setFont('helvetica', 'bold');
-        } else {
-          doc.setFillColor(245, 247, 250);
-          doc.setTextColor(17, 24, 39);
-          doc.setFont('helvetica', 'normal');
-        }
-
-        doc.rect(margin, y, tableWidth, rowHeight, 'F');
-        doc.setDrawColor(148, 163, 184);
-        doc.rect(margin, y, tableWidth, rowHeight, 'S');
-        doc.line(margin + columnWidths[0], y,
-          margin + columnWidths[0], y + rowHeight);
-        doc.setFontSize(10);
-
-        cellLines.forEach(function (lines, cellIndex) {
-          doc.text(lines, margin + (cellIndex === 0 ? 8 : columnWidths[0] + 8),
-            y + 18);
-        });
-
-        y += rowHeight;
-      });
-
-      doc.save('sample-cogevo-report-' + date + '.pdf');
+      pdf.save(filename);
     }
 
     // Test 1
