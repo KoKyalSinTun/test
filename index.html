@@ -352,6 +352,10 @@
 
       <h2>Sample CogEvo Report</h2>
 
+      <button class="no-print" type="button" onclick="downloadReportPdf()">
+        Download Report (PDF)
+      </button>
+
       <p>
         This is sample content for checking whether a page can be printed.
       </p>
@@ -508,6 +512,140 @@
       log('Printing blocked: standalone iOS/iPadOS version is 27 or later, or could not be detected.');
 
       return true;
+    }
+
+    function downloadReportPdf() {
+      var report = document.getElementById('sample-report');
+      var title = report.querySelector('h2').textContent.trim();
+      var paragraphs = Array.prototype.map.call(
+        report.querySelectorAll('p'),
+        function (paragraph) {
+          return paragraph.textContent.trim();
+        }
+      );
+      var tableRows = Array.prototype.map.call(
+        report.querySelectorAll('tr'),
+        function (row) {
+          return Array.prototype.map.call(
+            row.querySelectorAll('th, td'),
+            function (cell) {
+              return cell.textContent.trim().replace(/\s+/g, ' ');
+            }
+          ).join(' | ');
+        }
+      );
+      var lines = [title, ''].concat(paragraphs, [''], tableRows);
+
+      function toPdfText(value) {
+        return value
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^\x20-\x7e]/g, '?')
+          .replace(/\\/g, '\\\\')
+          .replace(/\(/g, '\\(')
+          .replace(/\)/g, '\\)');
+      }
+
+      var pages = [];
+      var wrappedLines = [];
+
+      lines.forEach(function (line) {
+        var text = line.replace(/\s+/g, ' ').trim();
+
+        if (!text) {
+          wrappedLines.push('');
+          return;
+        }
+
+        while (text.length > 90) {
+          var breakAt = text.lastIndexOf(' ', 90);
+          if (breakAt < 1) {
+            breakAt = 90;
+          }
+          wrappedLines.push(text.slice(0, breakAt));
+          text = text.slice(breakAt).trim();
+        }
+
+        wrappedLines.push(text);
+      });
+
+      while (wrappedLines.length) {
+        pages.push(wrappedLines.splice(0, 42));
+      }
+
+      var objects = [];
+      objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+      objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+
+      var pageReferences = [];
+
+      pages.forEach(function (pageLines, pageIndex) {
+        var pageObjectId = 4 + pageIndex * 2;
+        var contentObjectId = pageObjectId + 1;
+        var commands = [
+          'BT',
+          pageIndex === 0 ? '/F1 18 Tf' : '/F1 11 Tf',
+          '50 750 Td',
+          '(' + toPdfText(pageLines[0] || '') + ') Tj',
+          '/F1 11 Tf'
+        ];
+
+        for (var lineIndex = 1; lineIndex < pageLines.length; lineIndex++) {
+          commands.push('0 -16 Td');
+          commands.push('(' + toPdfText(pageLines[lineIndex]) + ') Tj');
+        }
+
+        commands.push('ET');
+
+        var content = commands.join('\n');
+
+        objects[pageObjectId] =
+          '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] ' +
+          '/Resources << /Font << /F1 4 0 R >> >> /Contents ' +
+          contentObjectId + ' 0 R >>';
+        objects[contentObjectId] =
+          '<< /Length ' + content.length + ' >>\nstream\n' +
+          content + '\nendstream';
+        pageReferences.push(pageObjectId + ' 0 R');
+      });
+
+      objects[2] =
+        '<< /Type /Pages /Kids [' + pageReferences.join(' ') +
+        '] /Count ' + pages.length + ' >>';
+
+      var pdf = '%PDF-1.4\n';
+      var offsets = [0];
+
+      for (var objectId = 1; objectId < objects.length; objectId++) {
+        offsets[objectId] = pdf.length;
+        pdf += objectId + ' 0 obj\n' + objects[objectId] + '\nendobj\n';
+      }
+
+      var xrefOffset = pdf.length;
+      pdf += 'xref\n0 ' + objects.length + '\n';
+      pdf += '0000000000 65535 f \n';
+
+      for (var offsetIndex = 1; offsetIndex < objects.length; offsetIndex++) {
+        pdf += String(offsets[offsetIndex]).padStart(10, '0') + ' 00000 n \n';
+      }
+
+      pdf += 'trailer\n<< /Size ' + objects.length +
+        ' /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF';
+
+      var blob = new Blob([pdf], { type: 'application/pdf' });
+      var downloadUrl = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      var date = new Date().toISOString().slice(0, 10);
+
+      link.href = downloadUrl;
+      link.download = 'sample-cogevo-report-' + date + '.pdf';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      setTimeout(function () {
+        URL.revokeObjectURL(downloadUrl);
+      }, 1000);
     }
 
     // Test 1
